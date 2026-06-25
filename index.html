@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Private Vault</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* ===== LOCK SCREEN ===== */
+        .lock-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+        }
+
+        .lock-screen::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="1" fill="rgba(255,255,255,0.03)"/></svg>') repeat;
+            background-size: 50px 50px;
+            pointer-events: none;
+        }
+
+        .vault-icon {
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(145deg, #e94560, #c23a51);
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(233, 69, 96, 0.3);
+            animation: pulse 2s infinite;
+            position: relative;
+            z-index: 1;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 10px 40px rgba(233, 69, 96, 0.3); }
+            50% { transform: scale(1.05); box-shadow: 0 15px 50px rgba(233, 69, 96, 0.5); }
+        }
+
+        .vault-icon svg {
+            width: 60px;
+            height: 60px;
+            fill: white;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .subtitle {
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 40px;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Password Input */
+        .password-section {
+            width: 100%;
+            max-width: 350px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .password-dots {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.3);
+            transition: all 0.3s;
+        }
+
+        .dot.filled {
+            background: #e94560;
+            border-color: #e94560;
+            box-shadow: 0 0 15px rgba(233, 69, 96, 0.5);
+        }
+
+        .dot.error {
+            border-color: #ff4444;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .key {
+            aspect-ratio: 1;
+            border: none;
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: 600;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            backdrop-filter: blur(10px);
+        }
+
+        .key:hover {
+            background: rgba(255,255,255,0.15);
+            transform: translateY(-2px);
+        }
+
+        .key:active {
+            transform: translateY(0) scale(0.95);
+        }
+
+        .key.delete {
+            background: rgba(233, 69, 96, 0.2);
+            color: #e94560;
+        }
+
+        .key.delete:hover {
+            background: rgba(233, 69, 96, 0.3);
+        }
+
+        /* Toggle Buttons */
+        .toggle-section {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .toggle-btn {
+            padding: 12px 25px;
+            border: 2px solid rgba(255,255,255,0.2);
+            background: transparent;
+            color: #fff;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-btn:hover, .toggle-btn.active {
+            background: rgba(233, 69, 96, 0.2);
+            border-color: #e94560;
+        }
+
+        .toggle-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        /* ===== QR SCANNER SECTION ===== */
+        .qr-section {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 400px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .qr-section.active {
+            display: flex;
+        }
+
+        #reader {
+            width: 100% !important;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid rgba(233, 69, 96, 0.3);
+        }
+
+        #reader video {
+            border-radius: 20px;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 200px;
+            height: 200px;
+            border: 2px solid #e94560;
+            border-radius: 20px;
+            pointer-events: none;
+        }
+
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #e94560, transparent);
+            animation: scan 2s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        .scan-status {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.8);
+        }
+
+        /* ===== GALLERY SECTION ===== */
+        .gallery-screen {
+            display: none;
+            min-height: 100vh;
+        }
+
+        .gallery-screen.active {
+            display: block;
+        }
+
+        .gallery-header {
+            padding: 20px;
+            background: rgba(0,0,0,0.3);
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .gallery-header h2 {
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .header-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: none;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .header-btn:hover {
+            background: rgba(233, 69, 96, 0.3);
+        }
+
+        .header-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            padding: 20px;
+        }
+
+        .gallery-item {
+            aspect-ratio: 1;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            background: rgba(255,255,255,0.05);
+            transition: all 0.3s;
+        }
+
+        .gallery-item:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .gallery-item img, .gallery-item video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .gallery-item.add-new {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.03);
+        }
+
+        .gallery-item.add-new:hover {
+            border-color: #e94560;
+            background: rgba(233, 69, 96, 0.1);
+        }
+
+        .gallery-item.add-new svg {
+            width: 40px;
+            height: 40px;
+            fill: rgba(255,255,255,0.5);
+            margin-bottom: 10px;
+        }
+
+        .gallery-item.add-new span {
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.5);
+        }
+
+        /* Upload Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.9);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #1a1a2e;
+            border-radius: 20px;
+            padding: 30px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .modal-content h3 {
+            margin-bottom: 20px;
+        }
+
+        .upload-area {
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 15px;
+            padding: 40px 20px;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            border-color: #e94560;
+            background: rgba(233, 69, 96, 0.05);
+        }
+
+        .upload-area svg {
+            width: 50px;
+            height: 50px;
+            fill: rgba(255,255,255,0.5);
+            margin-bottom: 15px;
+        }
+
+        .upload-area p {
+            color: rgba(255,255,255,0.6);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .modal-btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+
+        .modal-btn.primary {
+            background: #e94560;
+            color: #fff;
+        }
+
+        .modal-btn.secondary {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            margin-left: 10px;
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+            opacity: 0.9;
+        }
+
+        /* Fullscreen View */
+        .fullscreen-view {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.95);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fullscreen-view.active {
+            display: flex;
+        }
+
+        .fullscreen-view img, .fullscreen-view video {
+            max-width: 90%;
+            max-height: 90%;
+            border-radius: 10px;
+        }
+
+        .fullscreen-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .fullscreen-delete {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 30px;
+            background: #e94560;
+            color: #fff;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        /* Lock Button */
+        .lock-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            background: #e94560;
+            color: #fff;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(233, 69, 96, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            z-index: 50;
+        }
+
+        .lock-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .lock-btn svg {
+            width: 28px;
+            height: 28px;
+            fill: white;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 12px 25px;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 3000;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* QR Generator for testing */
+        .qr-generator {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+        }
+
+        .qr-generator.active {
+            display: block;
+        }
+
+        .qr-generator canvas {
+            margin: 10px auto;
+            display: block;
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .gallery-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+                padding: 10px;
+            }
+            
+            h1 { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOCK SCREEN -->
+    <div class="lock-screen" id="lockScreen">
+        <div class="vault-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM8.5 6a3.5 3.5 0 0 1 7 0v2h-7V6z"/></svg>
+        </div>
+        <h1>Private Vault</h1>
+        <p class="subtitle">Enter PIN or Scan QR to unlock</p>
+
+        <!-- Password Section -->
+        <div class="password-section" id="passwordSection">
+            <div class="password-dots" id="passwordDots">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+
+            <div class="keypad">
+                <button class="key" onclick="enterDigit(1)">1</button>
+                <button class="key" onclick="enterDigit(2)">2</button>
+                <button class="key" onclick="enterDigit(3)">3</button>
+                <button class="key" onclick="enterDigit(4)">4</button>
+                <button class="key" onclick="enterDigit(5)">5</button>
+                <button class="key" onclick="enterDigit(6)">6</button>
+                <button class="key" onclick="enterDigit(7)">7</button>
+                <button class="key" onclick="enterDigit(8)">8</button>
+                <button class="key" onclick="enterDigit(9)">9</button>
+                <button class="key" style="visibility:hidden"></button>
+                <button class="key" onclick="enterDigit(0)">0</button>
+                <button class="key delete" onclick="deleteDigit()">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-3 12.59L17.59 17 14 13.41 10.41 17 9 15.59 12.59 12 9 8.41 10.41 7 14 10.59 17.59 7 19 8.41 15.41 12 19 15.59z"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- QR Scanner Section -->
+        <div class="qr-section" id="qrSection">
+            <div style="position:relative; width:100%;">
+                <div id="reader"></div>
+                <div class="scan-overlay">
+                    <div class="scan-line"></div>
+                </div>
+            </div>
+            <div class="scan-status" id="scanStatus">Position QR code within frame</div>
+        </div>
+
+        <!-- Toggle Buttons -->
+        <div class="toggle-section">
+            <button class="toggle-btn active" id="pinBtn" onclick="showPinMode()">
+                <svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-9h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM8.5 6a3.5 3.5 0 0 1 7 0v2h-7V6z"/></svg>
+                PIN
+            </button>
+            <button class="toggle-btn" id="qrBtn" onclick="showQrMode()">
+                <svg viewBox="0 0 24 24"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zM13 3v8h8V3h-8zm6 6h-4V5h4v4zM13 13h2v2h-2zM15 15h2v2h-2zM13 17h2v2h-2zM17 13h2v2h-2zM19 15h2v2h-2zM17 17h2v2h-2zM15 19h2v2h-2zM19 19h2v2h-2z"/></svg>
+                Scan QR
+            </button>
+        </div>
+
+        <!-- QR Generator (for testing - hide in production) -->
+        <div class="qr-generator" id="qrGenerator">
+            <p style="margin-bottom:10px; color:rgba(255,255,255,0.6); font-size:0.8rem;">Generate QR for testing</p>
+            <canvas id="qrCanvas"></canvas>
+        </div>
+    </div>
+
+    <!-- GALLERY SCREEN -->
+    <div class="gallery-screen" id="galleryScreen">
+        <div class="gallery-header">
+            <h2>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z"/></svg>
+                My Private Gallery
+            </h2>
+            <div class="header-actions">
+                <button class="header-btn" onclick="openUploadModal()" title="Add Photos">
+                    <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="gallery-grid" id="galleryGrid">
+            <div class="gallery-item add-new" onclick="openUploadModal()">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                <span>Add New</span>
+            </div>
+        </div>
+
+        <button class="lock-btn" onclick="lockVault()" title="Lock Vault">
+            <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM9 8V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9z"/></svg>
+        </button>
+    </div>
+
+    <!-- UPLOAD MODAL -->
+    <div class="modal" id="uploadModal">
+        <div class="modal-content">
+            <h3>Add to Vault</h3>
+            <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                <p>Click to select photos/videos</p>
+            </div>
+            <input type="file" id="fileInput" accept="image/*,video/*" multiple onchange="handleFileSelect(event)">
+            <div>
+                <button class="modal-btn primary" onclick="closeUploadModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FULLSCREEN VIEW -->
+    <div class="fullscreen-view" id="fullscreenView">
+        <button class="fullscreen-close" onclick="closeFullscreen()">×</button>
+        <img id="fullscreenImg" src="" alt="">
+        <video id="fullscreenVideo" controls style="display:none;"></video>
+        <button class="fullscreen-delete" onclick="deleteCurrentItem()">Delete</button>
+    </div>
+
+    <!-- TOAST -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ===== CONFIGURATION =====
+        const CORRECT_PASSWORD = "M950928";
+        let enteredPassword = "";
+        let html5QrCode = null;
+        let galleryItems = JSON.parse(localStorage.getItem('vaultGallery') || '[]');
+        let currentFullscreenIndex = -1;
+
+        // ===== PASSWORD SYSTEM =====
+        function enterDigit(digit) {
+            if (enteredPassword.length < 6) {
+                enteredPassword += digit;
+                updateDots();
+                
+                if (enteredPassword.length === 6) {
+                    setTimeout(checkPassword, 300);
+                }
+            }
+        }
+
+        function deleteDigit() {
+            enteredPassword = enteredPassword.slice(0, -1);
+            updateDots();
+        }
+
+        function updateDots() {
+            const dots = document.querySelectorAll('.dot');
+            dots.forEach((dot, index) => {
+                dot.classList.toggle('filled', index < enteredPassword.length);
+                dot.classList.remove('error');
+            });
+        }
+
+        function checkPassword() {
+            if (enteredPassword === CORRECT_PASSWORD) {
+                unlockVault();
+            } else {
+                const dots = document.querySelectorAll('.dot');
+                dots.forEach(dot => dot.classList.add('error'));
+                showToast('Incorrect PIN!');
+                setTimeout(() => {
+                    enteredPassword = "";
+                    updateDots();
+                }, 1000);
+            }
+        }
+
+        // ===== QR SCANNER SYSTEM =====
+        function showPinMode() {
+            document.getElementById('passwordSection').style.display = 'block';
+            document.getElementById('qrSection').classList.remove('active');
+            document.getElementById('pinBtn').classList.add('active');
+            document.getElementById('qrBtn').classList.remove('active');
+            stopScanner();
+        }
+
+        function showQrMode() {
+            document.getElementById('passwordSection').style.display = 'none';
+            document.getElementById('qrSection').classList.add('active');
+            document.getElementById('pinBtn').classList.remove('active');
+            document.getElementById('qrBtn').classList.add('active');
+            startScanner();
+        }
+
+        function startScanner() {
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+
+            const config = { 
+                fps: 10, 
+                qrbox: { width: 200, height: 200 },
+                aspectRatio: 1
+            };
+
+            html5QrCode.start(
+                { facingMode: "environment" },
+                config,
+                (decodedText) => {
+                    // QR scan successful
+                    if (decodedText.trim() === CORRECT_PASSWORD) {
+                        html5QrCode.stop();
+                        unlockVault();
+                        showToast('QR Verified!');
+                    } else {
+                        document.getElementById('scanStatus').textContent = 'Invalid QR! Try again.';
+                        document.getElementById('scanStatus').style.color = '#ff4444';
+                    }
+                },
+                (error) => {
+                    // Scanning in progress, ignore errors
+                }
+            ).catch(err => {
+                showToast('Camera access denied!');
+                console.error(err);
+            });
+        }
+
+        function stopScanner() {
+            if (html5QrCode) {
+                html5QrCode.stop().catch(() => {});
+            }
+        }
+
+        // ===== VAULT UNLOCK/LOCK =====
+        function unlockVault() {
+            document.getElementById('lockScreen').style.display = 'none';
+            document.getElementById('galleryScreen').classList.add('active');
+            renderGallery();
+            showToast('Vault Unlocked!');
+        }
+
+        function lockVault() {
+            enteredPassword = "";
+            updateDots();
+            document.getElementById('lockScreen').style.display = 'flex';
+            document.getElementById('galleryScreen').classList.remove('active');
+            showPinMode();
+            showToast('Vault Locked');
+        }
+
+        // ===== GALLERY SYSTEM =====
+        function renderGallery() {
+            const grid = document.getElementById('galleryGrid');
+            // Keep the "Add New" button
+            grid.innerHTML = `
+                <div class="gallery-item add-new" onclick="openUploadModal()">
+                    <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    <span>Add New</span>
+                </div>
+            `;
+
+            galleryItems.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'gallery-item';
+                div.onclick = () => openFullscreen(index);
+                
+                if (item.type.startsWith('video')) {
+                    div.innerHTML = `<video src="${item.data}" muted></video>`;
+                } else {
+                    div.innerHTML = `<img src="${item.data}" alt="Vault item">`;
+                }
+                
+                grid.appendChild(div);
+            });
+        }
+
+        function openUploadModal() {
+            document.getElementById('uploadModal').classList.add('active');
+        }
+
+        function closeUploadModal() {
+            document.getElementById('uploadModal').classList.remove('active');
+        }
+
+        function handleFileSelect(event) {
+            const files = Array.from(event.target.files);
+            
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    galleryItems.push({
+                        type: file.type,
+                        data: e.target.result,
+                        name: file.name,
+                        date: new Date().toISOString()
+                    });
+                    saveGallery();
+                    renderGallery();
+                };
+                reader.readAsDataURL(file);
+            });
+            
+            closeUploadModal();
+            showToast(`${files.length} item(s) added!`);
+        }
+
+        function saveGallery() {
+            localStorage.setItem('vaultGallery', JSON.stringify(galleryItems));
+        }
+
+        function openFullscreen(index) {
+            currentFullscreenIndex = index;
+            const item = galleryItems[index];
+            const view = document.getElementById('fullscreenView');
+            const img = document.getElementById('fullscreenImg');
+            const video = document.getElementById('fullscreenVideo');
+            
+            if (item.type.startsWith('video')) {
+                img.style.display = 'none';
+                video.style.display = 'block';
+                video.src = item.data;
+            } else {
+                video.style.display = 'none';
+                img.style.display = 'block';
+                img.src = item.data;
+            }
+            
+            view.classList.add('active');
+        }
+
+        function closeFullscreen() {
+            document.getElementById('fullscreenView').classList.remove('active');
+            document.getElementById('fullscreenVideo').pause();
+            currentFullscreenIndex = -1;
+        }
+
+        function deleteCurrentItem() {
+            if (currentFullscreenIndex >= 0) {
+                galleryItems.splice(currentFullscreenIndex, 1);
+                saveGallery();
+                renderGallery();
+                closeFullscreen();
+                showToast('Item deleted!');
+            }
+        }
+
+        // ===== UTILITY =====
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        // ===== QR GENERATOR (For testing - generates QR with password) =====
+        // Uncomment below to show QR generator for testing
+        /*
+        document.getElementById('qrGenerator').classList.add('active');
+        // You'll need to include a QR code generation library like qrcode.js
+        */
+
+        // Initialize
+        updateDots();
+    </script>
+</body>
+</html>
